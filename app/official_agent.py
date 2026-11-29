@@ -408,15 +408,24 @@ class Agent:
                "confidence": self._confidence()}
         # Commit only once, and only when it is safe:
         #  * every applicable filter is stated,
-        #  * the filters have been stable for 3 words (a correction that
+        #  * the filters have been stable for 2 words (a correction that
         #    arrives right after the last filter lands is still to come),
         #  * no correction marker is in the last 4 words,
         #  * the filters changed since the last search (searches cost).
         # A wrong commit costs 1.0 and wipes out the earliness bonus; a
         # correct early commit gains at most 0.6 x the words left. One
         # wrong commit undoes ~11 correct early ones, so wait it out.
+        # Measured 2026-11-29 on the 300-request dev set: stability 3 ->
+        # score 40.3, earliness 0.5%, 0 wrong commits; stability 2 ->
+        # score 41.4, earliness 2.4%, 0 wrong commits; stability 1 ->
+        # score 41.4 but 4 wrong commits (all "correction" requests where
+        # the correction lands 1 word after the last filter); stability 0
+        # -> 18 wrong commits, score 38.3. Stability 2 is the best
+        # zero-wrong-commit setting; partial-filter commits were also
+        # tried (6.5% earliness) but caused 2 wrong commits, so the
+        # all-filters-stated rule stays.
         if self.committed is None and self._commit_ready():
-            stable = len(self.words) - self.last_change_idx >= 3
+            stable = len(self.words) - self.last_change_idx >= 2
             recent = {w.lower().strip(".,!?;:\"'()")
                       for w in self.words[-4:]}
             marker = bool(recent & CORRECTION_MARKERS)
